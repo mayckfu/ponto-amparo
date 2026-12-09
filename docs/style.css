@@ -75,3 +75,12 @@ footer { background: var(--cream); border-top: 1px solid var(--line); }
   .footer { flex-wrap: wrap; padding-block: 12px; }
   .footer p { margin: 0; }
 }
+
+.warning-link { display: inline-block; margin-top: 9px; color: var(--button); font-weight: 700; text-underline-offset: 3px; }
+.windows-notice { display: grid; grid-template-columns: .8fr 1.2fr; gap: 28px; padding-block: clamp(38px, 6vw, 74px); border-bottom: 1px solid var(--line); scroll-margin-top: 20px; }
+.windows-notice p { margin: 0; color: var(--muted); }
+.windows-notice ol { margin-block: 14px; padding-inline-start: 23px; }
+.windows-notice li + li { margin-top: 9px; }
+@media (max-width: 760px) {
+  .windows-notice { grid-template-columns: 1fr; gap: 17px; }
+}
