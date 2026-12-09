@@ -3,7 +3,7 @@
 Aplicativo de suporte remoto para Windows, baseado no RustDesk.
 
 - [Página para receber suporte](https://pontoamparo.pages.dev/)
-- [Downloads para Windows](https://github.com/mayckfu/ponto-amparo/releases/tag/v1.1.0)
+- [Downloads para Windows](https://github.com/mayckfu/ponto-amparo/releases/tag/v1.1.1)
 
 Quem recebe atendimento abre o executável portátil, informa o código ao técnico e confirma o pedido de conexão. O pacote do técnico inclui um arquivo BAT para abrir o aplicativo após extrair o ZIP.
 
@@ -17,4 +17,4 @@ O GitHub Pages serve somente o portal de download. As conexões remotas são est
 
 ## Identidade visual
 
-A assinatura da SMS foi extraída do cabeçalho de um [edital de Lagarto publicado no TCE-SE](https://www.tce.se.gov.br/ReportsViewPDF/ViewLicitacao.aspx?id=81592). O ícone compacto usa o brasão colorido do [Pregão Eletrônico 24/2026 do Fundo Municipal de Saúde](https://www.tce.se.gov.br/ReportsViewPDF/ViewLicitacao.aspx?id=145899).
+A assinatura da SMS foi extraída do cabeçalho de um [edital de Lagarto publicado no TCE-SE](https://www.tce.se.gov.br/ReportsViewPDF/ViewLicitacao.aspx?id=81592). O aplicativo usa um monograma SMS em azul para as superfícies pequenas do Windows.
