@@ -1,0 +1,4 @@
+!client/src/bridge_generated.io.rs
+!client/src/bridge_generated.rs
+!client/flutter/lib/generated_bridge.dart
+!client/flutter/lib/generated_bridge.freezed.dart
