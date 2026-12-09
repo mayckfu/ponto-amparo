@@ -249,7 +249,7 @@ class MyTheme {
   MyTheme._();
 
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFFA82448);
+  static const Color accent = Color(0xFF14549A);
   static const Color accent50 = Color(0x770071FF);
   static const Color accent80 = Color(0xAA0071FF);
   static const Color canvasColor = Color(0xFF212121);
@@ -560,7 +560,7 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: const Color(0xFFFF9A9B),
+      primary: const Color(0xFF60C6EF),
       secondary: accent,
       background: Color(0xFF24252B),
     ),
@@ -4233,7 +4233,7 @@ List<String> getPrinterNames() {
   }
 }
 
-const pontoAmparoAppName = 'Ponto Amparo';
+const smsLagartoAppName = 'Suporte SMS Lagarto';
 
 String _appName = '';
 String get appName {

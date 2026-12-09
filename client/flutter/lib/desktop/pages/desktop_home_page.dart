@@ -25,8 +25,8 @@ import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 import '../widgets/button.dart';
 
-class _PontoAmparoBrandHeader extends StatelessWidget {
-  const _PontoAmparoBrandHeader();
+class _SmsLagartoBrandHeader extends StatelessWidget {
+  const _SmsLagartoBrandHeader();
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +36,7 @@ class _PontoAmparoBrandHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF512745), Color(0xFF301C34)],
+          colors: [Color(0xFF14549A), Color(0xFF12325B)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -53,7 +53,7 @@ class _PontoAmparoBrandHeader extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            pontoAmparoAppName,
+            smsLagartoAppName,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   color: Colors.white,
@@ -73,7 +73,7 @@ class DesktopHomePage extends StatefulWidget {
   State<DesktopHomePage> createState() => _DesktopHomePageState();
 }
 
-const borderColor = Color(0xFFA82448);
+const borderColor = Color(0xFF14549A);
 
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
@@ -119,9 +119,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget buildLeftPane(BuildContext context) {
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
-    final receivingSupport = appName == 'Ponto Amparo Suporte';
+    final receivingSupport = appName == 'Suporte SMS Lagarto - Receber';
     final showCustomBrand =
-        bind.isCustomClient() && appName != pontoAmparoAppName && !receivingSupport;
+        bind.isCustomClient() && appName != smsLagartoAppName && !receivingSupport;
     final children = <Widget>[
       if (!isOutgoingOnly && !receivingSupport) buildPresetPasswordWarning(),
       if (showCustomBrand)
@@ -129,7 +129,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           alignment: Alignment.center,
           child: loadPowered(context),
         ),
-      if (showCustomBrand) loadLogo() else const _PontoAmparoBrandHeader(),
+      if (showCustomBrand) loadLogo() else const _SmsLagartoBrandHeader(),
       if (receivingSupport) ...[
         const Padding(
           padding: EdgeInsets.fromLTRB(18, 4, 18, 12),

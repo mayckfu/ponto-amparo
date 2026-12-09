@@ -28,9 +28,9 @@ native-windows-gui = {version = "1.0", default-features = false, features = ["an
 
 [package.metadata.winres]
 LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."
-ProductName = "Ponto Amparo Suporte"
-OriginalFilename = "Ponto Amparo Suporte.exe"
-FileDescription = "Ponto Amparo Suporte"
+ProductName = "Suporte SMS Lagarto - Receber"
+OriginalFilename = "Suporte SMS Lagarto - Receber.exe"
+FileDescription = "Suporte SMS Lagarto - Receber"
 #ProductVersion = ""
 
 [target.'cfg(target_os="windows")'.build-dependencies]

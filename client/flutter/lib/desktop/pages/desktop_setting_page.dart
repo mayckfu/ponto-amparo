@@ -2638,7 +2638,7 @@ class _AboutState extends State<_About> {
       final fingerprint = data['fingerprint'].toString();
       final myId = data['myId'].toString();
       final aboutTitle =
-          appName == pontoAmparoAppName ? appName : translate('About RustDesk');
+          appName == smsLagartoAppName ? appName : translate('About RustDesk');
       const linkStyle = TextStyle(decoration: TextDecoration.underline);
       final scrollController = ScrollController();
       return SingleChildScrollView(

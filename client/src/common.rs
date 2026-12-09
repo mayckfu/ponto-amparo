@@ -2521,16 +2521,17 @@ pub fn load_custom_client() {
         let support = std::env::current_exe().ok().is_some_and(|path| {
             path.file_name()
                 .and_then(|name| name.to_str())
-                .is_some_and(|name| name.eq_ignore_ascii_case("Ponto Amparo Suporte.exe")
+                .is_some_and(|name| name.eq_ignore_ascii_case("Suporte SMS Lagarto - Receber.exe")
+                        || name.eq_ignore_ascii_case("Ponto Amparo Suporte.exe")
                         || name.eq_ignore_ascii_case("Nexo Receber Suporte.exe"))
         });
         {
             let mut app_name = config::APP_NAME.write().unwrap();
             if app_name.as_str() == "RustDesk" {
                 *app_name = if support {
-                    "Ponto Amparo Suporte"
+                    "Suporte SMS Lagarto - Receber"
                 } else {
-                    "Ponto Amparo"
+                    "Suporte SMS Lagarto"
                 }
                 .to_owned();
             }

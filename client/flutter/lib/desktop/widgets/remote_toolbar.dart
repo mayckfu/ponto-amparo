@@ -838,7 +838,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         .add(_ControlMenu(id: widget.id, ffi: widget.ffi, state: widget.state));
     if (bind.mainGetBuildinOption(key: kOptionHideToolbarDisplaySettings) !=
         'Y') {
-      if (!isWebDesktop && appName == pontoAmparoAppName) {
+      if (!isWebDesktop && appName == smsLagartoAppName) {
         final session = widget.ffi;
         toolbarItems.add(_IconMenuButton(
           tooltip: 'Scale adaptive',
