@@ -1239,6 +1239,15 @@ pub fn main_http_request(url: String, method: String, body: Option<String>, head
 }
 
 pub fn main_get_local_option(key: String) -> SyncReturn<String> {
+    #[cfg(windows)]
+    if key == "sms-receiver-startup" {
+        let status = match crate::platform::sms_receiver_startup() {
+            Ok(true) => "enabled",
+            Ok(false) => "disabled",
+            Err(_) => "unavailable",
+        };
+        return SyncReturn(status.into());
+    }
     if key == crate::sms_managed_access::PENDING_ENROLLMENT_OPTION {
         return SyncReturn(crate::sms_managed_access::pending_enrollment());
     }
@@ -1289,6 +1298,15 @@ pub fn main_set_env(key: String, value: Option<String>) -> SyncReturn<()> {
 }
 
 pub fn main_set_local_option(key: String, value: String) {
+    #[cfg(windows)]
+    if key == "sms-receiver-startup" {
+        if matches!(value.as_str(), "enabled" | "disabled") {
+            if let Err(error) = crate::platform::set_sms_receiver_startup(value == "enabled") {
+                log::warn!("Could not change SMS receiver startup: {error}");
+            }
+        }
+        return;
+    }
     if key == crate::sms_managed_access::ENROLLMENT_DECISION_OPTION {
         crate::sms_managed_access::approve_enrollment(value);
         return;

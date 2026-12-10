@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_hbb/common.dart' show showToast;
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:http/http.dart' as http;
 
@@ -143,6 +144,48 @@ class _SmsTechnicianLoginState extends State<SmsTechnicianLogin> {
           if (_status.isNotEmpty) Text(_status),
         ],
       ),
+    );
+  }
+}
+
+class SmsReceiverStartup extends StatefulWidget {
+  const SmsReceiverStartup({super.key});
+
+  @override
+  State<SmsReceiverStartup> createState() => _SmsReceiverStartupState();
+}
+
+class _SmsReceiverStartupState extends State<SmsReceiverStartup> {
+  static const _key = 'sms-receiver-startup';
+  late String _status = bind.mainGetLocalOption(key: _key);
+  bool _busy = false;
+
+  Future<void> _change(bool enabled) async {
+    setState(() => _busy = true);
+    try {
+      final value = enabled ? 'enabled' : 'disabled';
+      await bind.mainSetLocalOption(key: _key, value: value);
+      if (!mounted) return;
+      setState(() => _status = bind.mainGetLocalOption(key: _key));
+      if (_status != value) {
+        showToast('Não foi possível alterar. Encerre o atendimento e tente novamente.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_status != 'enabled' && _status != 'disabled') {
+      return const SizedBox.shrink();
+    }
+    return SwitchListTile(
+      dense: true,
+      title: const Text('Iniciar com o Windows'),
+      subtitle: const Text('Abre o suporte ao entrar nesta conta do Windows.'),
+      value: _status == 'enabled',
+      onChanged: _busy ? null : _change,
     );
   }
 }

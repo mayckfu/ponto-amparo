@@ -99,6 +99,63 @@ use windows_service::{
 };
 use winreg::{enums::*, RegKey};
 
+const SMS_RECEIVER_RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+const SMS_RECEIVER_STARTUP_NAME: &str = "Suporte SMS Lagarto";
+
+fn sms_receiver_startup_command() -> std::io::Result<String> {
+    let path = std::env::current_exe()?;
+    let expected = std::env::var_os("LOCALAPPDATA").map(|dir| {
+        PathBuf::from(dir)
+            .join("suporte sms lagarto - vinculo")
+            .join("Suporte SMS Lagarto - Vinculo.exe")
+    });
+    let expected = expected.and_then(|path| path.canonicalize().ok());
+    if expected.as_ref() != Some(&path.canonicalize()?) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "The receiver must be opened from the published portable package",
+        ));
+    }
+    Ok(format!("\"{}\"", path.display()))
+}
+
+pub fn sms_receiver_startup() -> std::io::Result<bool> {
+    if !crate::sms_managed_access::is_managed_receiver() {
+        return Ok(false);
+    }
+    let command = sms_receiver_startup_command()?;
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    let value = user.open_subkey(SMS_RECEIVER_RUN)
+        .and_then(|key| key.get_value::<String, _>(SMS_RECEIVER_STARTUP_NAME));
+    match value {
+        Ok(value) => Ok(value == command),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+pub fn set_sms_receiver_startup(enabled: bool) -> std::io::Result<()> {
+    if !crate::sms_managed_access::is_managed_receiver()
+        || !crate::Connection::alive_conns().is_empty()
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "Startup can only be changed locally while disconnected",
+        ));
+    }
+    let command = sms_receiver_startup_command()?;
+    let user = RegKey::predef(HKEY_CURRENT_USER);
+    if enabled {
+        let (key, _) = user.create_subkey(SMS_RECEIVER_RUN)?;
+        return key.set_value(SMS_RECEIVER_STARTUP_NAME, &command);
+    }
+    if sms_receiver_startup()? {
+        let key = user.open_subkey_with_flags(SMS_RECEIVER_RUN, KEY_SET_VALUE)?;
+        key.delete_value(SMS_RECEIVER_STARTUP_NAME)?;
+    }
+    Ok(())
+}
+
 mod acl;
 pub(crate) mod installer_files;
 mod installer_handoff;
