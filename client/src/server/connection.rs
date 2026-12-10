@@ -340,6 +340,7 @@ enum ConnAuditPrimaryAuth {
     TemporaryPassword = 2,
     PermanentPassword = 3,
     SwitchSides = 4,
+    ManagedTicket = 5,
 }
 
 impl ConnAuditPrimaryAuth {
@@ -402,6 +403,8 @@ pub struct Connection<'a> {
     require_2fa: Option<totp_rs::TOTP>,
     awaiting_2fa: bool,
     trusted_device: Option<crate::trusted_devices::host::Attempt>,
+    sms_managed_session: Option<crate::sms_managed_access::PendingSession>,
+    sms_managed_authorized: bool,
     keyboard: bool,
     clipboard: bool,
     audio: bool,
@@ -596,10 +599,13 @@ impl Connection<'_> {
         let _raii_id = raii::ConnectionID::new(id);
         let _raii_control_permissions_id =
             raii::ControlPermissionsID::new(id, &control_permissions);
+        let sms_managed_session = crate::sms_managed_access::PendingSession::for_receiver();
         let salt = Config::get_effective_permanent_password_salt();
         let hash = Hash {
             salt,
             challenge: Config::get_auto_password(6),
+            sms_managed_challenge: sms_managed_session.as_ref().and_then(|session| session.challenge.clone()).unwrap_or_default(),
+            sms_managed_public_key: crate::sms_managed_access::receiver_public_key(),
             ..Default::default()
         };
         let (tx_from_cm_holder, mut rx_from_cm) = mpsc::unbounded_channel::<ipc::Data>();
@@ -627,6 +633,8 @@ impl Connection<'_> {
             require_2fa: crate::auth_2fa::get_2fa(None),
             awaiting_2fa: false,
             trusted_device: None,
+            sms_managed_session,
+            sms_managed_authorized: false,
             // Defer display enumeration until login succeeds. Monitor login replaces this
             // with the primary index returned with the refreshed display snapshot.
             display_idx: 0,
@@ -1948,6 +1956,10 @@ impl Connection<'_> {
         if self.authorized {
             return true;
         }
+        if self.sms_managed_session.is_some() && !self.sms_managed_authorized {
+            self.send_login_error_before_close("Acesso recusado: o vínculo com o TI é obrigatório.").await;
+            return false;
+        }
         if self.require_2fa.is_some() && !self.is_recent_session(true) && !self.from_switch {
             self.require_2fa.as_ref().map(|totp| {
                 let bot = crate::auth_2fa::TelegramBot::get();
@@ -3065,6 +3077,46 @@ impl Connection<'_> {
             self.reset_session_scope_for_login();
             if !self.check_id_whitelist().await {
                 return false;
+            }
+            if self.sms_managed_session.is_some() && !lr.sms_managed_enrollment.is_empty() {
+                if lr.union.is_some() || !self.stream.is_secured() || lr.username != Config::get_id() {
+                    self.send_login_error_before_close("Cadastro recusado.").await;
+                    return false;
+                }
+                let accepted = crate::sms_managed_access::request_local_enrollment(&lr.sms_managed_enrollment).await;
+                let message = if accepted {
+                    "Cadastro autorizado. Conecte novamente pelo ID, sem novo aceite."
+                } else {
+                    "Cadastro recusado, expirado ou não autorizado no PC."
+                };
+                self.lr.sms_managed_enrollment.clear();
+                self.send_login_error_before_close(message).await;
+                return false;
+            }
+            if let Some(session) = self.sms_managed_session.as_mut() {
+                if lr.union.is_some() || !self.stream.is_secured() ||
+                    lr.username != Config::get_id() ||
+                    !session.accept_from_panel(&lr.sms_managed_ticket, &lr.sms_managed_controller_proof)
+                {
+                    self.send_login_error_before_close("Acesso recusado: autorização do TI ausente ou inválida.").await;
+                    return false;
+                }
+                if !self.check_privacy_mode_on().await {
+                    return false;
+                }
+                self.sms_managed_authorized = true;
+                self.lr.sms_managed_ticket.clear();
+                self.lr.sms_managed_controller_proof.clear();
+                self.require_2fa.take();
+                self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::ManagedTicket);
+                self.stream.set_send_timeout(SEND_TIMEOUT_VIDEO);
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                self.try_start_cm_ipc();
+                if !self.send_logon_response_and_keep_alive().await {
+                    return false;
+                }
+                self.try_start_cm(lr.my_id, lr.my_name, self.authorized);
+                return true;
             }
             match lr.union {
                 Some(login_request::Union::FileTransfer(ft)) => {

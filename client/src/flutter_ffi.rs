@@ -1239,6 +1239,15 @@ pub fn main_http_request(url: String, method: String, body: Option<String>, head
 }
 
 pub fn main_get_local_option(key: String) -> SyncReturn<String> {
+    if key == crate::sms_managed_access::PENDING_ENROLLMENT_OPTION {
+        return SyncReturn(crate::sms_managed_access::pending_enrollment());
+    }
+    if key == crate::sms_managed_access::ORIGIN_OPTION {
+        return SyncReturn(crate::sms_managed_access::panel_origin().unwrap_or_default().into());
+    }
+    if key == crate::sms_managed_access::SESSION_OPTION {
+        return SyncReturn(if crate::sms_managed_access::has_session() { "Y".into() } else { String::new() });
+    }
     SyncReturn(get_local_option(key))
 }
 
@@ -1280,6 +1289,14 @@ pub fn main_set_env(key: String, value: Option<String>) -> SyncReturn<()> {
 }
 
 pub fn main_set_local_option(key: String, value: String) {
+    if key == crate::sms_managed_access::ENROLLMENT_DECISION_OPTION {
+        crate::sms_managed_access::approve_enrollment(value);
+        return;
+    }
+    if key == crate::sms_managed_access::SESSION_OPTION {
+        crate::sms_managed_access::set_session(value);
+        return;
+    }
     let is_texture_render_key = key.eq(keys::OPTION_TEXTURE_RENDER);
     let is_d3d_render_key = key.eq(keys::OPTION_ALLOW_D3D_RENDER);
     set_local_option(key, value.clone());

@@ -86,6 +86,9 @@ message LoginRequest {
   string avatar = 17;
   bytes trusted_device_v2_token = 18;
   bool trusted_device_v2_supported = 19;
+  string sms_managed_ticket = 20;
+  string sms_managed_controller_proof = 21;
+  string sms_managed_enrollment = 22;
 }
 
 message Terminal {
@@ -333,6 +336,8 @@ message CursorPosition {
 message Hash {
   string salt = 1;
   string challenge = 2;
+  string sms_managed_challenge = 3;
+  string sms_managed_public_key = 4;
 }
 
 enum ClipboardFormat {

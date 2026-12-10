@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do TI | Suporte SMS Lagarto</title>
+<link rel="stylesheet" href="/panel.css">
+<script defer src="/panel.js"></script>
+</head>
+<body>
+<header><span class="brand">SMS</span> Suporte SMS Lagarto</header>
+<main>
+  <section id="signin">
+    <h1>Painel do TI</h1>
+    <form id="login">
+      <label>CPF<input name="cpf" inputmode="numeric" maxlength="14" autocomplete="username" required></label>
+      <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit">Entrar</button>
+    </form>
+    <button id="show-invite" type="button" class="secondary">Usar um convite</button>
+  </section>
+  <section id="activate" hidden>
+    <h1>Ativar conta de técnico</h1>
+    <form id="accept">
+      <label>CPF<input name="cpf" inputmode="numeric" maxlength="14" autocomplete="username" required></label>
+      <label>Código do convite<input name="token" maxlength="43" minlength="43" required></label>
+      <label>Crie sua senha<input name="password" type="password" autocomplete="new-password" required></label>
+      <button type="submit">Ativar conta</button>
+    </form>
+    <button id="show-login" type="button" class="secondary">Voltar ao login</button>
+  </section>
+  <section id="dashboard" hidden>
+    <h1>Computadores cadastrados</h1>
+    <ul id="devices"></ul>
+    <section id="admin" hidden>
+      <h2>Convidar técnico</h2>
+      <form id="invite">
+        <label>CPF do técnico<input name="cpf" inputmode="numeric" maxlength="14" required></label>
+        <button type="submit">Gerar convite</button>
+      </form>
+      <label id="invite-result" hidden>Código válido por uma hora<input id="invite-token" readonly></label>
+    </section>
+    <button id="logout" type="button" class="secondary">Sair</button>
+  </section>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+</body>
+</html>

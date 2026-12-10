@@ -4657,6 +4657,42 @@ pub async fn handle_hash(
     peer: &mut Stream,
 ) -> bool {
     lc.write().unwrap().hash = hash.clone();
+    if crate::sms_managed_access::is_managed_technician() || !hash.sms_managed_challenge.is_empty() {
+        if !crate::sms_managed_access::is_managed_technician() || !peer.is_secured() {
+            interface.on_error("Abra o modo técnico do TI e entre com CPF e senha.");
+            return false;
+        }
+        let mut message = lc.read().unwrap().create_login_msg(String::new(), String::new(), Vec::new());
+        let Some(message::Union::LoginRequest(login)) = message.union.as_mut() else {
+            return false;
+        };
+        if login.union.is_some() {
+            interface.on_error("O vínculo do TI é para sessões de área de trabalho.");
+            return false;
+        }
+        match crate::sms_managed_access::request_ticket(
+            &login.username, &hash.sms_managed_challenge, &hash.sms_managed_public_key,
+        ).await {
+            Ok(crate::sms_managed_access::ConnectionAuthorization::Ticket { ticket, proof }) => {
+                login.sms_managed_ticket = ticket;
+                login.sms_managed_controller_proof = proof;
+            }
+            Ok(crate::sms_managed_access::ConnectionAuthorization::Enrollment(token)) => {
+                login.sms_managed_enrollment = token;
+                interface.msgbox("wait-remote-accept-nook", "Prompt",
+                    "Aguardando Autorizar cadastro na janela do PC atendido.", "");
+            }
+            Err(_) => {
+                interface.on_error("O painel não autorizou este PC. Confira o login e o cadastro no TI.");
+                return false;
+            }
+        }
+        if peer.send(&message).await.is_err() {
+            interface.on_error("Não foi possível enviar a autorização do TI.");
+            return false;
+        }
+        return true;
+    }
     // Take care of password application order
 
     // switch_uuid

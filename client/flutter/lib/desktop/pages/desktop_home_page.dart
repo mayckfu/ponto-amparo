@@ -13,6 +13,7 @@ import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
+import 'package:flutter_hbb/desktop/widgets/sms_technician_login.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -119,7 +120,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget buildLeftPane(BuildContext context) {
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
-    final receivingSupport = appName == 'Suporte SMS Lagarto - Receber';
+    final managedReceiver = appName == 'Suporte SMS Lagarto - Vinculo';
+    final managedTechnician = appName == 'Suporte SMS Lagarto - Tecnico TI';
+    final receivingSupport = managedReceiver || appName == 'Suporte SMS Lagarto - Receber';
+    final unattendedSupport = appName == 'Suporte SMS Lagarto - Acesso';
     final showCustomBrand =
         bind.isCustomClient() && appName != smsLagartoAppName && !receivingSupport;
     final children = <Widget>[
@@ -130,11 +134,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
           child: loadPowered(context),
         ),
       if (showCustomBrand) loadLogo() else const _SmsLagartoBrandHeader(),
+      if (managedTechnician) const SmsTechnicianLogin(),
+      if (managedReceiver) const SmsEnrollmentPrompt(),
       if (receivingSupport) ...[
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(18, 4, 18, 12),
           child: Text(
-            'Passe o código abaixo ao técnico. Aceite o pedido quando ele aparecer.',
+            managedReceiver
+                ? 'Informe o ID ao técnico da SMS.'
+                : 'Passe o código abaixo ao técnico. Aceite o pedido quando ele aparecer.',
             textAlign: TextAlign.center,
           ),
         ),
@@ -164,7 +172,26 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       ] else ...[
         buildTip(context),
         if (!isOutgoingOnly) buildIDBoard(context),
-        if (!isOutgoingOnly) buildPasswordBoard(context),
+        if (unattendedSupport)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(translate('Set permanent password'),
+                    textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                FilledButton(
+                  onPressed: isChangePermanentPasswordDisabled()
+                      ? null
+                      : () => setPasswordDialog(),
+                  child: const Text('Definir ou trocar senha'),
+                ),
+              ],
+            ),
+          )
+        else if (!isOutgoingOnly)
+          buildPasswordBoard(context),
       ],
       FutureBuilder<Widget>(
         future: Future.value(

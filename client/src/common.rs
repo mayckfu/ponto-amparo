@@ -2525,11 +2525,24 @@ pub fn load_custom_client() {
                         || name.eq_ignore_ascii_case("Ponto Amparo Suporte.exe")
                         || name.eq_ignore_ascii_case("Nexo Receber Suporte.exe"))
         });
+        let managed = crate::sms_managed_access::is_managed_receiver();
+        let managed_technician = crate::sms_managed_access::is_managed_technician();
+        let unattended = std::env::current_exe().ok().is_some_and(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.eq_ignore_ascii_case("Suporte SMS Lagarto - Acesso.exe"))
+        });
         {
             let mut app_name = config::APP_NAME.write().unwrap();
             if app_name.as_str() == "RustDesk" {
                 *app_name = if support {
                     "Suporte SMS Lagarto - Receber"
+                } else if managed {
+                    "Suporte SMS Lagarto - Vinculo"
+                } else if managed_technician {
+                    "Suporte SMS Lagarto - Tecnico TI"
+                } else if unattended {
+                    "Suporte SMS Lagarto - Acesso"
                 } else {
                     "Suporte SMS Lagarto"
                 }
@@ -2545,6 +2558,17 @@ pub fn load_custom_client() {
                 .write()
                 .unwrap()
                 .insert(keys::OPTION_APPROVE_MODE.to_owned(), "click".to_owned());
+        } else if managed {
+            let mut options = config::HARD_SETTINGS.write().unwrap();
+            options.insert("conn-type".to_owned(), "incoming".to_owned());
+            options.insert("disable-installation".to_owned(), "Y".to_owned());
+        } else if unattended {
+            let mut options = config::OVERWRITE_SETTINGS.write().unwrap();
+            options.insert(keys::OPTION_APPROVE_MODE.to_owned(), "password".to_owned());
+            options.insert(
+                keys::OPTION_VERIFICATION_METHOD.to_owned(),
+                "use-permanent-password".to_owned(),
+            );
         }
         config::DEFAULT_DISPLAY_SETTINGS
             .write()
