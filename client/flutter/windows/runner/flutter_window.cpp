@@ -13,11 +13,13 @@
 #include <flutter/standard_method_codec.h>
 
 #include <windows.h>
+#include <shellapi.h>
 
 #include <optional>
 #include <memory>
 
 #include "win32_desktop.h"
+#include "resource.h"
 
 namespace {
 
@@ -58,6 +60,11 @@ constexpr UINT kForceRedrawMaxTries = 25;
 // ForceChildRefresh(), which may block the platform thread for up to 2x100ms
 // per call (each nudge re-enters the 100ms resize wait).
 constexpr UINT kForceRedrawCheapTries = 2;
+constexpr UINT kSmsTrayCallback = WM_APP + 0x61;
+constexpr UINT kSmsTrayIconId = 1;
+constexpr UINT kSmsTrayOpen = 1;
+constexpr UINT kSmsTrayQuit = 2;
+const UINT kTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
 
 // A nonzero intermediate width can time out before Flutter resizes its surface.
 // Restoring the old width then leaves that intermediate resize pending. Zero
@@ -110,7 +117,22 @@ bool FlutterWindow::OnCreate() {
     &flutter::StandardMethodCodec::GetInstance());
 
   channel.SetMethodCallHandler(
-    [](const flutter::MethodCall<>& call, std::unique_ptr<flutter::MethodResult<>> result) {
+    [this](const flutter::MethodCall<>& call, std::unique_ptr<flutter::MethodResult<>> result) {
+      if (call.method_name() == "setSmsTrayOnClose") {
+        const auto* enabled = call.arguments() ? std::get_if<bool>(call.arguments()) : nullptr;
+        sms_tray_on_close_ = enabled && *enabled;
+        result->Success();
+        return;
+      }
+      if (call.method_name() == "hideSmsInTray") {
+        result->Success(sms_tray_on_close_ && HideSmsInTray());
+        return;
+      }
+      if (call.method_name() == "quitSmsReceiver") {
+        result->Success();
+        PostMessageW(GetHandle(), kSmsTrayCallback, 0, WM_CLOSE);
+        return;
+      }
       if (call.method_name() == "bumpMouse") {
         auto arguments = call.arguments();
 
@@ -164,7 +186,45 @@ bool FlutterWindow::OnCreate() {
   return true;
 }
 
+bool FlutterWindow::HideSmsInTray() {
+  if (!sms_tray_visible_) {
+    NOTIFYICONDATAW icon{};
+    icon.cbSize = sizeof(icon);
+    icon.hWnd = GetHandle();
+    icon.uID = kSmsTrayIconId;
+    icon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
+    icon.uCallbackMessage = kSmsTrayCallback;
+    icon.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
+    wcscpy_s(icon.szTip, L"Suporte SMS Lagarto");
+    if (!icon.hIcon || !Shell_NotifyIconW(NIM_ADD, &icon)) {
+      return false;
+    }
+    icon.uVersion = NOTIFYICON_VERSION_4;
+    Shell_NotifyIconW(NIM_SETVERSION, &icon);
+    sms_tray_visible_ = true;
+  }
+  ShowWindow(GetHandle(), SW_HIDE);
+  return true;
+}
+
+void FlutterWindow::RemoveSmsTrayIcon() {
+  if (!sms_tray_visible_) return;
+  NOTIFYICONDATAW icon{};
+  icon.cbSize = sizeof(icon);
+  icon.hWnd = GetHandle();
+  icon.uID = kSmsTrayIconId;
+  Shell_NotifyIconW(NIM_DELETE, &icon);
+  sms_tray_visible_ = false;
+}
+
+void FlutterWindow::RestoreSmsWindow() {
+  RemoveSmsTrayIcon();
+  ShowWindow(GetHandle(), SW_RESTORE);
+  SetForegroundWindow(GetHandle());
+}
+
 void FlutterWindow::OnDestroy() {
+  RemoveSmsTrayIcon();
   KillTimer(GetHandle(), kForceRedrawTimerId);
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
@@ -177,6 +237,40 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_CLOSE && sms_tray_on_close_ && HideSmsInTray()) return 0;
+  if (message == kTaskbarCreated && sms_tray_visible_) {
+    sms_tray_visible_ = false;
+    if (!HideSmsInTray()) RestoreSmsWindow();
+    return 0;
+  }
+  if (message == kSmsTrayCallback) {
+    const auto event = LOWORD(lparam);
+    if (event == WM_CLOSE) {
+      RemoveSmsTrayIcon();
+      DestroyWindow(hwnd);
+    } else if (event == NIN_SELECT || event == NIN_KEYSELECT || event == WM_LBUTTONUP) {
+      RestoreSmsWindow();
+    } else if (event == WM_CONTEXTMENU || event == WM_RBUTTONUP) {
+      POINT position{};
+      GetCursorPos(&position);
+      SetForegroundWindow(hwnd);
+      HMENU menu = CreatePopupMenu();
+      if (!menu) return 0;
+      AppendMenuW(menu, MF_STRING, kSmsTrayOpen, L"Abrir Suporte SMS Lagarto");
+      AppendMenuW(menu, MF_STRING, kSmsTrayQuit, L"Sair do suporte");
+      const auto choice = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON,
+                                        position.x, position.y, 0, hwnd, nullptr);
+      DestroyMenu(menu);
+      if (choice == kSmsTrayOpen) RestoreSmsWindow();
+      if (choice == kSmsTrayQuit) {
+        RemoveSmsTrayIcon();
+        DestroyWindow(hwnd);
+      }
+      if (choice == 0) PostMessageW(hwnd, WM_NULL, 0, 0);
+    }
+    return 0;
+  }
+  if (message == WM_SHOWWINDOW && wparam == TRUE) RemoveSmsTrayIcon();
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

@@ -216,7 +216,12 @@ pub fn core_main() -> Option<CoreMainAction> {
         crate::platform::elevate_or_run_as_system(click_setup, _is_elevate, _is_run_as_system);
         return None;
     }
-    if args.is_empty() || crate::common::is_empty_uni_link(&args[0]) {
+    #[cfg(windows)]
+    let sms_startup = crate::sms_managed_access::is_managed_receiver()
+        && args.first().is_some_and(|arg| arg == crate::platform::SMS_RECEIVER_STARTUP_ARG);
+    #[cfg(not(windows))]
+    let sms_startup = false;
+    if sms_startup || args.is_empty() || crate::common::is_empty_uni_link(&args[0]) {
         #[cfg(target_os = "macos")]
         {
             crate::platform::macos::try_remove_temp_update_dir(None);

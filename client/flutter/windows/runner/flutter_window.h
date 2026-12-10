@@ -23,6 +23,13 @@ class FlutterWindow : public Win32Window {
                          LPARAM const lparam) noexcept override;
 
  private:
+  bool HideSmsInTray();
+  void RestoreSmsWindow();
+  void RemoveSmsTrayIcon();
+
+  bool sms_tray_on_close_ = false;
+  bool sms_tray_visible_ = false;
+
   // The project to run.
   flutter::DartProject project_;
 

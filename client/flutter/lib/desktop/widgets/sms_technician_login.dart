@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart' show showToast;
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/utils/sms_receiver_tray.dart';
 import 'package:http/http.dart' as http;
 
 const _originKey = 'sms-ti-panel-origin';
@@ -156,7 +157,7 @@ class SmsReceiverStartup extends StatefulWidget {
 }
 
 class _SmsReceiverStartupState extends State<SmsReceiverStartup> {
-  static const _key = 'sms-receiver-startup';
+  static const _key = smsReceiverStartupOption;
   late String _status = bind.mainGetLocalOption(key: _key);
   bool _busy = false;
 
@@ -165,6 +166,7 @@ class _SmsReceiverStartupState extends State<SmsReceiverStartup> {
     try {
       final value = enabled ? 'enabled' : 'disabled';
       await bind.mainSetLocalOption(key: _key, value: value);
+      await configureSmsReceiverTray();
       if (!mounted) return;
       setState(() => _status = bind.mainGetLocalOption(key: _key));
       if (_status != value) {
@@ -183,7 +185,7 @@ class _SmsReceiverStartupState extends State<SmsReceiverStartup> {
     return SwitchListTile(
       dense: true,
       title: const Text('Iniciar com o Windows'),
-      subtitle: const Text('Abre o suporte ao entrar nesta conta do Windows.'),
+      subtitle: const Text('O suporte fica na bandeja ao entrar no Windows ou fechar a janela.'),
       value: _status == 'enabled',
       onChanged: _busy ? null : _change,
     );

@@ -14,6 +14,7 @@ import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/desktop/widgets/sms_technician_login.dart';
+import 'package:flutter_hbb/utils/sms_receiver_tray.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -679,7 +680,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       return Align(
         alignment: Alignment.centerRight,
         child: OutlinedButton(
-          onPressed: () {
+          onPressed: () async {
+            if (isWindows && appName == 'Suporte SMS Lagarto - Vinculo') {
+              await quitSmsReceiver();
+              return;
+            }
             SystemNavigator.pop(); // Close the application
             // https://github.com/flutter/flutter/issues/66631
             if (isWindows) {

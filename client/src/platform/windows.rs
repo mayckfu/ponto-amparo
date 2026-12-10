@@ -101,6 +101,7 @@ use winreg::{enums::*, RegKey};
 
 const SMS_RECEIVER_RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const SMS_RECEIVER_STARTUP_NAME: &str = "Suporte SMS Lagarto";
+pub const SMS_RECEIVER_STARTUP_ARG: &str = "--sms-startup";
 
 fn sms_receiver_startup_command() -> std::io::Result<String> {
     let path = std::env::current_exe()?;
@@ -128,7 +129,16 @@ pub fn sms_receiver_startup() -> std::io::Result<bool> {
     let value = user.open_subkey(SMS_RECEIVER_RUN)
         .and_then(|key| key.get_value::<String, _>(SMS_RECEIVER_STARTUP_NAME));
     match value {
-        Ok(value) => Ok(value == command),
+        Ok(value) if value == command => {
+            // Preserve the previous version's opt-in and add the login marker.
+            if let Err(error) = user.open_subkey_with_flags(SMS_RECEIVER_RUN, KEY_SET_VALUE)
+                .and_then(|key| key.set_value(SMS_RECEIVER_STARTUP_NAME, &format!("{command} {SMS_RECEIVER_STARTUP_ARG}")))
+            {
+                log::warn!("Could not update SMS receiver startup entry: {error}");
+            }
+            Ok(true)
+        }
+        Ok(value) => Ok(value == format!("{command} {SMS_RECEIVER_STARTUP_ARG}")),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error),
     }
@@ -147,7 +157,7 @@ pub fn set_sms_receiver_startup(enabled: bool) -> std::io::Result<()> {
     let user = RegKey::predef(HKEY_CURRENT_USER);
     if enabled {
         let (key, _) = user.create_subkey(SMS_RECEIVER_RUN)?;
-        return key.set_value(SMS_RECEIVER_STARTUP_NAME, &command);
+        return key.set_value(SMS_RECEIVER_STARTUP_NAME, &format!("{command} {SMS_RECEIVER_STARTUP_ARG}"));
     }
     if sms_receiver_startup()? {
         let key = user.open_subkey_with_flags(SMS_RECEIVER_RUN, KEY_SET_VALUE)?;
