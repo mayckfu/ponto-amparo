@@ -103,42 +103,60 @@ const SMS_RECEIVER_RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Ru
 const SMS_RECEIVER_STARTUP_NAME: &str = "Suporte SMS Lagarto";
 pub const SMS_RECEIVER_STARTUP_ARG: &str = "--sms-startup";
 
-fn sms_receiver_startup_command() -> std::io::Result<String> {
+fn sms_receiver_startup_path() -> std::io::Result<PathBuf> {
     let path = std::env::current_exe()?;
     let expected = std::env::var_os("LOCALAPPDATA").map(|dir| {
         PathBuf::from(dir)
             .join("suporte sms lagarto - vinculo")
             .join("Suporte SMS Lagarto - Vinculo.exe")
     });
-    let expected = expected.and_then(|path| path.canonicalize().ok());
-    if expected.as_ref() != Some(&path.canonicalize()?) {
+    let Some(expected) = expected else {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "Missing local application data directory",
+        ));
+    };
+    if expected.canonicalize()? != path.canonicalize()? {
         return Err(std::io::Error::new(
             std::io::ErrorKind::Unsupported,
             "The receiver must be opened from the published portable package",
         ));
     }
-    Ok(format!("\"{}\"", path.display()))
+    Ok(expected)
+}
+
+fn sms_receiver_startup_command(path: &std::path::Path) -> String {
+    format!("\"{}\" {SMS_RECEIVER_STARTUP_ARG}", path.display())
 }
 
 pub fn sms_receiver_startup() -> std::io::Result<bool> {
     if !crate::sms_managed_access::is_managed_receiver() {
         return Ok(false);
     }
-    let command = sms_receiver_startup_command()?;
+    let path = sms_receiver_startup_path()?;
+    let command = sms_receiver_startup_command(&path);
     let user = RegKey::predef(HKEY_CURRENT_USER);
     let value = user.open_subkey(SMS_RECEIVER_RUN)
         .and_then(|key| key.get_value::<String, _>(SMS_RECEIVER_STARTUP_NAME));
     match value {
-        Ok(value) if value == command => {
-            // Preserve the previous version's opt-in and add the login marker.
+        Ok(value) if value == command => Ok(true),
+        Ok(value) => {
+            let argument_suffix = format!(" {SMS_RECEIVER_STARTUP_ARG}");
+            let registered = value.strip_suffix(&argument_suffix).unwrap_or(&value);
+            let registered_path = registered.strip_prefix('"')
+                .and_then(|value| value.strip_suffix('"'))
+                .and_then(|value| std::path::Path::new(value).canonicalize().ok());
+            if registered_path.as_ref() != Some(&path.canonicalize()?) {
+                return Ok(false);
+            }
+            // Preserve the previous version's opt-in and normalize its path.
             if let Err(error) = user.open_subkey_with_flags(SMS_RECEIVER_RUN, KEY_SET_VALUE)
-                .and_then(|key| key.set_value(SMS_RECEIVER_STARTUP_NAME, &format!("{command} {SMS_RECEIVER_STARTUP_ARG}")))
+                .and_then(|key| key.set_value(SMS_RECEIVER_STARTUP_NAME, &command))
             {
                 log::warn!("Could not update SMS receiver startup entry: {error}");
             }
             Ok(true)
         }
-        Ok(value) => Ok(value == format!("{command} {SMS_RECEIVER_STARTUP_ARG}")),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(error) => Err(error),
     }
@@ -153,11 +171,11 @@ pub fn set_sms_receiver_startup(enabled: bool) -> std::io::Result<()> {
             "Startup can only be changed locally while disconnected",
         ));
     }
-    let command = sms_receiver_startup_command()?;
+    let path = sms_receiver_startup_path()?;
     let user = RegKey::predef(HKEY_CURRENT_USER);
     if enabled {
         let (key, _) = user.create_subkey(SMS_RECEIVER_RUN)?;
-        return key.set_value(SMS_RECEIVER_STARTUP_NAME, &format!("{command} {SMS_RECEIVER_STARTUP_ARG}"));
+        return key.set_value(SMS_RECEIVER_STARTUP_NAME, &sms_receiver_startup_command(&path));
     }
     if sms_receiver_startup()? {
         let key = user.open_subkey_with_flags(SMS_RECEIVER_RUN, KEY_SET_VALUE)?;
